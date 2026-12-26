@@ -62,6 +62,9 @@ pub struct Config {
     /// Pastas absolutas só de fontes (`NOVA_FONTS_DIRS`): basta copiar `.ttf`/`.otf`/`.ttc`/`.otc`
     /// (subpastas até 4 níveis) e reiniciar. Vazio = só embutidas, extensões e sistema.
     pub fonts_dirs: Vec<PathBuf>,
+    /// `NOVA_CORS_ORIGINS`: origens que podem chamar `/api/v1` pelo navegador (componente embutido).
+    /// Vazio = CORS desligado (só a mesma origem).
+    pub cors_origins: Vec<String>,
     /// Pasta do build estático da aplicação web (`index.html` + `assets/`), servida na mesma
     /// origem da API. `None` = servidor sem UI. Só é preenchida se `<dir>/index.html` existir.
     pub web_dir: Option<PathBuf>,
@@ -154,6 +157,7 @@ impl Config {
                 .unwrap_or_default(),
             system_fonts: parse("NOVA_SYSTEM_FONTS", true)?,
             fonts_dirs: fonts_dirs(var("NOVA_FONTS_DIRS"))?,
+            cors_origins: cors_origins(var("NOVA_CORS_ORIGINS"))?,
             web_dir: var("NOVA_WEB_DIR").map(PathBuf::from).and_then(validate_web_dir),
         })
     }
@@ -173,6 +177,34 @@ fn fonts_dirs(raw: Option<String>) -> Result<Vec<PathBuf>, ConfigError> {
         }
     }
     Ok(dirs)
+}
+
+/// `NOVA_CORS_ORIGINS`: `http(s)://host[:porta]` separados por vírgula. Sem curinga, caminho, query ou
+/// credenciais na URL: a origem precisa bater exatamente com a do navegador.
+fn cors_origins(raw: Option<String>) -> Result<Vec<String>, ConfigError> {
+    let mut out = Vec::new();
+    for item in raw.unwrap_or_default().split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let bad = |why: &str| ConfigError::Invalid("NOVA_CORS_ORIGINS", format!("{item}: {why}"));
+        let rest = item
+            .strip_prefix("https://")
+            .or_else(|| item.strip_prefix("http://"))
+            .ok_or_else(|| bad("use http:// ou https://"))?;
+        if item.contains('*') {
+            return Err(bad("curinga não é permitido; liste cada origem"));
+        }
+        if rest.is_empty() || rest.contains(['/', '?', '#', '@', ' ']) {
+            return Err(bad("informe só esquema, host e porta (sem caminho, ex.: https://erp.empresa.com)"));
+        }
+        let port = if rest.starts_with('[') { rest.rsplit_once("]:").map(|(_, p)| p) } else { rest.split_once(':').map(|(_, p)| p) };
+        if port.is_some_and(|p| p.parse::<u16>().is_err()) {
+            return Err(bad("porta inválida"));
+        }
+        let origin = item.to_ascii_lowercase();
+        if !out.contains(&origin) {
+            out.push(origin);
+        }
+    }
+    Ok(out)
 }
 
 fn resource_policy() -> Result<ResourcePolicy, ConfigError> {
@@ -234,6 +266,19 @@ pub fn parse_master_key(text: &str) -> Result<[u8; 32], ConfigError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cors_origins_are_exact_origins() {
+        assert!(cors_origins(None).unwrap().is_empty());
+        assert_eq!(
+            cors_origins(Some(" https://ERP.empresa.com , http://localhost:4200,http://localhost:4200".into())).unwrap(),
+            vec!["https://erp.empresa.com", "http://localhost:4200"]
+        );
+        for bad in ["*", "https://*.empresa.com", "erp.empresa.com", "https://erp.empresa.com/", "https://a.com/x",
+                    "http://localhost:porta", "https://user@a.com"] {
+            assert!(matches!(cors_origins(Some(bad.into())), Err(ConfigError::Invalid("NOVA_CORS_ORIGINS", _))), "{bad}");
+        }
+    }
 
     #[test]
     fn fonts_dirs_must_be_absolute() {

@@ -41,6 +41,25 @@ const CACHE_REVALIDATE: &str = "no-cache";
 /// Padrão das respostas da API (dados de relatório/pessoais); handlers podem definir outro.
 const CACHE_NO_STORE: &str = "no-store";
 
+/// CORS só para `/api/v1` e só para as origens de `NOVA_CORS_ORIGINS` (componente embutido em outro sistema).
+/// Sem credenciais (cookies): o token vai no header `Authorization`. Expõe os headers que a exportação usa.
+fn cors(origins: &[String]) -> Option<tower_http::cors::CorsLayer> {
+    use axum::http::{HeaderName, header};
+    use tower_http::cors::{AllowOrigin, CorsLayer};
+    if origins.is_empty() {
+        return None;
+    }
+    let list: Vec<HeaderValue> = origins.iter().filter_map(|o| HeaderValue::from_str(o).ok()).collect();
+    Some(
+        CorsLayer::new()
+            .allow_origin(AllowOrigin::list(list))
+            .allow_methods([Method::GET, Method::POST])
+            .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::ACCEPT, header::ACCEPT_LANGUAGE])
+            .expose_headers([header::CONTENT_DISPOSITION, HeaderName::from_static("x-execution-id")])
+            .max_age(std::time::Duration::from_secs(3600)),
+    )
+}
+
 /// Ponto de entrada usado pelo `main.rs`: UI conforme `config.web_dir` (já validado no start).
 pub fn router(state: AppState) -> Router {
     let web_dir = state.config.web_dir.clone();
@@ -90,6 +109,10 @@ pub fn router_with(state: AppState, web_dir: Option<PathBuf>) -> Router {
             get(subscriptions::get).put(subscriptions::replace).delete(subscriptions::delete),
         )
         .route("/executions", get(executions::list));
+    let v1 = match cors(&state.config.cors_origins) {
+        Some(layer) => v1.layer(layer),
+        None => v1,
+    };
 
     Router::new()
         .route("/health/live", get(|| async { StatusCode::OK }))
@@ -266,6 +289,7 @@ mod tests {
                 extensions_dirs: Vec::new(),
                 system_fonts: false,
                 fonts_dirs: Vec::new(),
+                cors_origins: vec!["http://localhost:4200".into()],
                 web_dir: None,
             };
             let pool = PgPoolOptions::new().connect_lazy(&config.database_url).expect("pool lazy");
@@ -387,6 +411,48 @@ mod tests {
             }
             let (s, _, _) = call(app_with_ui(&web), "GET", "/.env").await;
             assert_eq!(s, StatusCode::NOT_FOUND);
+        }
+
+        async fn call_with(app: axum::Router, req: Request<Body>) -> (StatusCode, header::HeaderMap) {
+            let res = app.oneshot(req).await.unwrap();
+            (res.status(), res.headers().clone())
+        }
+
+        #[tokio::test]
+        async fn cors_only_for_listed_origins() {
+            let preflight = |origin: &str| {
+                Request::builder()
+                    .method("OPTIONS")
+                    .uri("/api/v1/reports/00000000-0000-0000-0000-000000000001/preview")
+                    .header("origin", origin)
+                    .header("access-control-request-method", "POST")
+                    .header("access-control-request-headers", "authorization,content-type")
+                    .body(Body::empty())
+                    .unwrap()
+            };
+            let app = super::super::router_with(test_state(), None);
+            let (status, h) = call_with(app.clone(), preflight("http://localhost:4200")).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(h.get("access-control-allow-origin").unwrap(), "http://localhost:4200");
+            let allowed = h.get("access-control-allow-headers").unwrap().to_str().unwrap().to_ascii_lowercase();
+            assert!(allowed.contains("authorization") && allowed.contains("content-type"), "{allowed}");
+            assert!(h.get("access-control-allow-credentials").is_none());
+
+            let (_, h) = call_with(app.clone(), preflight("https://intruso.example")).await;
+            assert!(h.get("access-control-allow-origin").is_none());
+
+            // resposta real (401 sem token) também leva os headers, para o navegador ler o erro
+            let req = Request::builder()
+                .method("GET")
+                .uri("/api/v1/auth/me")
+                .header("origin", "http://localhost:4200")
+                .body(Body::empty())
+                .unwrap();
+            let (status, h) = call_with(app, req).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+            assert_eq!(h.get("access-control-allow-origin").unwrap(), "http://localhost:4200");
+            let exposed = h.get("access-control-expose-headers").unwrap().to_str().unwrap().to_ascii_lowercase();
+            assert!(exposed.contains("content-disposition") && exposed.contains("x-execution-id"), "{exposed}");
         }
 
         #[tokio::test]

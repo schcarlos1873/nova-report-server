@@ -46,6 +46,17 @@ política do servidor trazem também `"code": "server_policy"`; avisos sobre fon
 | `GET /health/live` | `200` sem corpo, enquanto o processo estiver no ar |
 | `GET /health/ready` | `200 {"status":"ok"}` se `SELECT 1` funciona no banco; senão `503 {"status":"database_unavailable"}` |
 
+## Uso embutido (CORS)
+O componente `nova-report-component` (Web Component + wrappers React/Angular) chama a API direto do navegador do
+sistema hospedeiro. Para outra origem, liste-a em `NOVA_CORS_ORIGINS`.
+- CORS só em `/api/v1`, só para as origens listadas (comparação exata). Métodos `GET`/`POST`; headers
+  `Authorization`, `Content-Type`, `Accept`, `Accept-Language`; expõe `Content-Disposition` e `X-Execution-Id`;
+  preflight em cache por 1 h; sem `Allow-Credentials`.
+- O componente usa `GET /reports?q=`, `GET /reports/{id}/parameters`, `POST /reports/{id}/preview`,
+  `POST /reports/{id}/parameters/{name}/values` e `POST /reports/{id}/render`, com o token que o hospedeiro
+  fornece (`getToken()`). Não exponha tokens de API `nrt_` no navegador: use o login do próprio usuário ou um
+  token obtido pelo backend do hospedeiro.
+
 ## Aplicação web e roteamento
 
 Implementação em `src/api/mod.rs`, com o fallback único do router. A pasta da UI é definida por `NOVA_WEB_DIR`
