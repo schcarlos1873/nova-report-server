@@ -1,0 +1,65 @@
+[package]
+name = "nova-report-server"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "NovaReport Server: catálogo, execução, agendamento e entrega de relatórios .nrep (inspirado no SSRS)"
+publish = false
+
+[[bin]]
+name = "nova-report-server"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# Engine NovaReport (repositório irmão)
+nova-domain = { path = "../nova-report/crates/nova-domain" }
+nova-engine = { path = "../nova-report/crates/nova-engine" }
+nova-application = { path = "../nova-report/crates/nova-application" }
+nova-connectors = { path = "../nova-report/crates/nova-connectors" }
+nova-extensions = { path = "../nova-report/crates/nova-extensions" }
+
+# Runtime e HTTP
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "signal"] }
+axum = "0.8"
+tower-http = { version = "0.6", features = ["trace", "limit", "cors", "request-id", "util", "fs", "set-header"] }
+
+# Persistência (mesma versão do nova-connectors)
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "macros", "migrate"] }
+
+# Segurança
+argon2 = "0.5"
+jsonwebtoken = "9"
+aes-gcm = "0.10"
+rand = "0.8"
+base64 = "0.22"
+
+# Agendamento e entrega
+cron = "0.15"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+# Download de imagens `url` (mesma versão/TLS do nova-connectors: sem crate nova)
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls-tls", "hostname"] }
+
+# Utilitários
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

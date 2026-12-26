@@ -1,0 +1,8 @@
+/target
+.env
+*.pdf
+*.xlsx
+.DS_Store
+/web/node_modules
+/web/dist
+*.tsbuildinfo

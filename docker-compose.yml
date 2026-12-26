@@ -1,0 +1,23 @@
+# Ambiente de DESENVOLVIMENTO. Em produção use PostgreSQL gerenciado/hardened e segredos fora de arquivos.
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: nova-report-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nova_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-nova_report_db}
+    ports:
+      # Apenas loopback: o banco não fica exposto na rede.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "local_worker": {
+      "type": "stdio",
+      "command": "/Users/carlos/projetos/mcp/target/release/local-worker-mcp",
+      "args": ["/Users/carlos/projetos/nova-report-solution/nova-report-server"]
+    }
+  }
+}

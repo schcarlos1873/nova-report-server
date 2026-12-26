@@ -1,0 +1,21 @@
+{
+  "enabledMcpjsonServers": ["local_worker"],
+  "env": {
+    "MCP_TOOL_TIMEOUT": "200000"
+  },
+  "permissions": {
+    "allow": [
+      "mcp__local_worker__list_files", 
+      "mcp__local_worker__search_code", 
+      "mcp__local_worker__read_file", 
+      "mcp__local_worker__create_file", 
+      "mcp__local_worker__edit_file", 
+      "mcp__local_worker__apply_patch", 
+      "mcp__local_worker__run_build", 
+      "mcp__local_worker__run_tests", 
+      "mcp__local_worker__run_command", 
+      "mcp__local_worker__git_diff", 
+      "mcp__local_worker__git_status"
+    ]
+  }
+}
