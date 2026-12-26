@@ -1,6 +1,7 @@
 //! API REST v1. Contrato documentado em `docs/API.md`.
 //! Opcionalmente serve a aplicação web (SPA) na mesma origem: ver [`router_with`].
 
+mod api_tokens;
 mod auth;
 mod data_sources;
 mod executions;
@@ -56,6 +57,8 @@ pub fn router_with(state: AppState, web_dir: Option<PathBuf>) -> Router {
         .route("/users", get(users::list).post(users::create))
         .route("/users/{id}", get(users::get).patch(users::update).delete(users::delete))
         .route("/roles", get(users::roles))
+        .route("/api-tokens", get(api_tokens::list).post(api_tokens::create))
+        .route("/api-tokens/{id}", axum::routing::delete(api_tokens::revoke))
         .route("/catalog", get(reports::catalog))
         .route("/reports", get(reports::list).post(reports::create))
         .route("/reports/analyze", post(reports::analyze))
@@ -438,6 +441,9 @@ mod tests {
                 ("POST", "/api/v1/folders"),
                 ("DELETE", "/api/v1/folders?path=/Vendas"),
                 ("POST", "/api/v1/reports/move"),
+                ("GET", "/api/v1/api-tokens"),
+                ("POST", "/api/v1/api-tokens"),
+                ("DELETE", "/api/v1/api-tokens/00000000-0000-0000-0000-000000000001"),
             ] {
                 let (s, _, b) = call(app(), m, uri).await;
                 assert_eq!(s, StatusCode::UNAUTHORIZED, "{m} {uri}: {}", String::from_utf8_lossy(&b));

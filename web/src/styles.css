@@ -224,6 +224,24 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 .param input[type='checkbox'] { width: auto; }
 .preview-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
 .preview-toolbar .sep { width: 1px; height: 20px; background: var(--border); margin: 0 6px; }
+/* botões de ícone (imprimir e exportar), como no designer */
+.preview-toolbar button.tool-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; border: 1px solid transparent; background: none; border-radius: 4px; color: var(--text); }
+.preview-toolbar button.tool-icon + button.tool-icon { margin-left: -4px; }
+.preview-toolbar .sep.tight { margin: 0 2px; }
+.preview-toolbar button.tool-icon:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; }
+.preview-toolbar button.tool-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.preview-toolbar button.tool-icon:disabled { opacity: .45; }
+.preview-toolbar button.tool-icon.working { opacity: 1; animation: tool-pulse 1s ease-in-out infinite; }
+@keyframes tool-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .preview-toolbar button.tool-icon.working { animation: none; } }
+.preview-toolbar button.fmt-pdf { color: #b42318; }
+.preview-toolbar button.fmt-xlsx { color: #16803c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .preview-toolbar button.fmt-pdf { color: #f87171; }
+  :root:not([data-theme='light']) .preview-toolbar button.fmt-xlsx { color: #4ade80; }
+}
+:root[data-theme='dark'] .preview-toolbar button.fmt-pdf { color: #f87171; }
+:root[data-theme='dark'] .preview-toolbar button.fmt-xlsx { color: #4ade80; }
 .page-indicator { display: inline-flex; align-items: center; gap: 4px; }
 .page-indicator input { width: 52px; text-align: center; }
 .zoom-label { min-width: 42px; text-align: center; }
@@ -335,3 +353,19 @@ summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
 .selection-bar .strong { margin-right: auto; }
 .move-list { margin: 0 0 12px; padding-left: 20px; max-height: 180px; overflow: auto; }
 .move-list li { margin: 2px 0; }
+
+/* tokens de API */
+.tokens-section { margin-top: 32px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.token-value { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+.token-value code { flex: 1; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-2); word-break: break-all; user-select: all; }
+
+/* impressão (lib/print.ts): só as páginas do relatório, em fundo branco em qualquer tema */
+.print-root { display: none; }
+@media print {
+  body.printing > :not(.print-root) { display: none !important; }
+  body.printing { background: #fff !important; margin: 0; }
+  body.printing .print-root { display: block; }
+  body.printing .print-root img { display: block; width: 100%; height: auto; max-height: 100vh; object-fit: contain; break-after: page; }
+  body.printing .print-root img:last-child { break-after: auto; }
+}

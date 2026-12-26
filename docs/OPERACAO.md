@@ -111,6 +111,16 @@ Quando falta uma fonte, o texto sai na serifada padrão e a publicação, a aná
 - Fontes novas só valem depois de reiniciar o servidor. Verifique a licença: fontes proprietárias (como Arial) exigem
   licença para uso no servidor.
 
+## Tokens de API (automação)
+
+Programas como o `nova-report-print` usam um token de API em vez de usuário e senha.
+
+1. Em **Usuários**, crie um usuário de serviço (ex.: `svc-print`) só com o papel `browser`.
+2. Em **Usuários → Tokens de API → Novo token**, escolha esse usuário e, se quiser, a validade em dias.
+3. Copie o token (`nrt_...`): ele aparece uma única vez. Guarde-o como uma senha (arquivo com permissão `0600` ou
+   cofre de segredos).
+4. Para cortar o acesso, use **Revogar**; o efeito é imediato. Desativar o usuário também invalida todos os tokens dele.
+
 ## Banco de dados e migrações
 
 - As migrações ficam em `migrations/` e são embutidas no binário (`sqlx::migrate!("./migrations")`). Elas rodam

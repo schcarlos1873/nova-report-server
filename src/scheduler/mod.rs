@@ -91,6 +91,7 @@ async fn run_one(state: &AppState, sub: &Subscription) -> Result<String, String>
                 subscription_id: Some(sub.id),
                 format,
                 parameters: sub.parameters.clone(),
+                page: Default::default(),
             },
         ),
     )

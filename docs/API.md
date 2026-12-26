@@ -109,9 +109,23 @@ visualizador de PDF embutido de cada navegador ainda não foi validado (ver risc
   - O `username` é comparado sem diferenciar maiúsculas e minúsculas, com espaços nas pontas removidos.
   - Usuário inexistente, inativo ou com senha errada recebe a mesma resposta: `401`.
   - Não há *refresh token*. Quando o token expira, é preciso fazer novo login.
+- **Token de API** (automação, ex.: `nova-report-print`): `Authorization: Bearer nrt_...`. O token age como o usuário
+  dono, com as permissões dele, recarregadas a cada requisição. Token revogado, expirado ou de usuário inativo → `401`.
+  Ver "Tokens de API".
 - `GET /api/v1/auth/me` (qualquer usuário autenticado) → `{ user, roles, permissions }`. `user` traz
   `id, username, display_name, email, is_active, created_at, updated_at, last_login_at`. O hash da senha nunca é
   serializado.
+
+## Tokens de API
+| Método | Rota | Permissão | Resposta / descrição |
+| :--- | :--- | :--- | :--- |
+| GET | `/api-tokens` | users.admin | `[{ id, name, user_id, username, prefix, created_by, created_at, expires_at, last_used_at, revoked_at }]`, ativos primeiro. Nunca devolve o valor |
+| POST | `/api-tokens` | users.admin | `{ "name", "user_id", "expires_in_days"? }` → `201` com os mesmos campos mais `token` (`nrt_` + 43 caracteres). **O valor só aparece aqui.** `name` 1-100 caracteres; `expires_in_days` de 1 a 3650 (ausente = não expira); usuário inexistente ou inativo → 400 |
+| DELETE | `/api-tokens/{id}` | users.admin | `204` (revoga; idempotente). Inexistente → 404 |
+
+- Só o SHA-256 do token é gravado (`api_tokens.token_hash`, migração `0004`). `last_used_at` é atualizado no máximo
+  uma vez por minuto.
+- Recomendação: um usuário de serviço só com o papel `browser` (ler e executar relatórios).
 
 ## Catálogo e relatórios
 | Método | Rota | Permissão | Resposta / descrição |
@@ -183,6 +197,9 @@ são cadastradas.
   devolve o código Typst intermediário, `Content-Type: text/plain; charset=utf-8`, extensão `.typ`. Só vale aqui:
   assinaturas continuam aceitando apenas `pdf`, `xlsx` e `csv`.
 - `parameters`: objeto JSON ou `null`. Outro tipo → 400.
+- `page` (opcional): `{ "paperSize"?: "A3"|"A4"|"A5"|"Letter"|"Legal", "orientation"?: "portrait"|"landscape" }`.
+  Substitui o papel/orientação do `.nrep` só nesta execução; o layout é refeito no novo tamanho. Campo desconhecido,
+  valor inválido ou `Custom` → 400.
 - Resposta `200` com o binário. `Content-Type` correspondente ao formato (`application/pdf`,
   `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` ou `text/csv; charset=utf-8`).
   `Content-Disposition: attachment; filename="<nome>_<AAAAMMDD_HHMMSS>.<ext>"` (horário UTC). Header `X-Execution-Id`.

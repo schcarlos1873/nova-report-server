@@ -6,6 +6,7 @@
 //   token na aba (ver auth/session.tsx); <img> não executa script nem segue links contidos no SVG.
 // - Sem "Ao vivo": no desktop ele re-renderiza a cada edição de layout; aqui o layout é o publicado.
 // - Exportação baixa o arquivo pelo navegador (POST /render), em vez do diálogo "Salvar como".
+// - Imprimir usa `window.print()` do navegador (no desktop, o comando nativo do webview); ver lib/print.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import { api } from "../../api/endpoints";
@@ -16,6 +17,8 @@ import { hasDefault } from "../../lib/params";
 import { defaultCandidates, dependentsOf, emptyValue, keepValid, topoOrder } from "./cascade";
 import { ParamPicker, type ListState } from "./ParamPicker";
 import { ChevronDownIcon, ChevronUpIcon } from "../../components/Icons";
+import { printPages } from "../../lib/print";
+import { ExportIcon, PrintIcon } from "./ExportIcons";
 
 export const EXPORTS: { format: ExportFormat; label: string }[] = [
   { format: "pdf", label: "PDF" },
@@ -225,6 +228,15 @@ export function ReportViewer({ reportId, defs }: { reportId: string; defs: Param
     }
   };
 
+  const doPrint = async () => {
+    if (!result) return;
+    try {
+      await printPages(result.pagesSvg, result.pageWidthMm, result.pageHeightMm);
+    } catch (e) {
+      setError(`${t("pv.print")}: ${errorMessage(e, t)}`);
+    }
+  };
+
   // largura da página em px CSS no zoom 100% (1 mm = 96/25.4 px)
   const pageWidthPx = ((result?.pageWidthMm ?? 210) * 96) / 25.4;
   const pageHeightPx = ((result?.pageHeightMm ?? 297) * 96) / 25.4;
@@ -328,17 +340,34 @@ export function ReportViewer({ reportId, defs }: { reportId: string; defs: Param
             {busy ? t("pv.rendering") : `${result?.renderTimeMs} ms`}
           </span>
         )}
-        {EXPORTS.map((x) => (
-          <button
-            type="button"
-            key={x.format}
-            onClick={() => doExport(x.format, x.label)}
-            disabled={anyBusy}
-            title={t("pv.export", { format: x.label })}
-          >
-            {exporting === x.format ? t("pv.exporting", { format: x.label }) : `⤓ ${x.label}`}
-          </button>
-        ))}
+        <button
+          type="button"
+          className="tool-icon"
+          onClick={doPrint}
+          disabled={!result || busy}
+          title={t("pv.print")}
+          aria-label={t("pv.print")}
+        >
+          <PrintIcon />
+        </button>
+        <span className="sep tight" />
+        {EXPORTS.map((x) => {
+          const label = exporting === x.format ? t("pv.exporting", { format: x.label }) : t("pv.export", { format: x.label });
+          return (
+            <button
+              type="button"
+              key={x.format}
+              className={`tool-icon fmt-${x.format}${exporting === x.format ? " working" : ""}`}
+              onClick={() => doExport(x.format, x.label)}
+              disabled={anyBusy}
+              title={label}
+              aria-label={label}
+              aria-busy={exporting === x.format}
+            >
+              <ExportIcon format={x.format} />
+            </button>
+          );
+        })}
         {defs.length > 0 && !paramsOpen && (
           <button
             type="button"

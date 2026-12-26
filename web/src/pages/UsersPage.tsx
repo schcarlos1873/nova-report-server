@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api/endpoints";
+import { ApiTokensSection } from "../components/ApiTokens";
 import type { Role, UserWithRoles } from "../api/types";
 import { useMe } from "../auth/session";
 import { Empty, ErrorBox, Field, Loading, Modal, PageHeader, Rich } from "../components/ui";
@@ -85,6 +86,7 @@ export function UsersPage() {
         <Empty>{t("users.empty")}</Empty>
       )}
       {data.data && data.data.users.length >= 500 && <p className="muted">{t("users.first500")}</p>}
+      {data.data && <ApiTokensSection users={data.data.users} />}
 
       <Modal
         title={editing && editing !== "new" ? t("users.editTitle", { name: editing.username }) : t("users.new")}

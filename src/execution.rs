@@ -17,6 +17,27 @@ pub struct ExecutionRequest {
     pub subscription_id: Option<Uuid>,
     pub format: OutputFormat,
     pub parameters: serde_json::Value,
+    /// Papel/orientação que substituem os do `.nrep` nesta execução (ex.: `nova-report-print`).
+    pub page: PageOverride,
+}
+
+/// Troca de papel e/ou orientação na renderização; `None` mantém o valor do `.nrep`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PageOverride {
+    pub paper_size: Option<nova_domain::report::PaperSize>,
+    pub orientation: Option<nova_domain::report::Orientation>,
+}
+
+impl PageOverride {
+    pub fn apply(&self, def: &mut nova_domain::report::ReportDefinition) {
+        if let Some(p) = self.paper_size {
+            def.meta.paper_size = p;
+        }
+        if let Some(o) = self.orientation {
+            def.meta.orientation = o;
+        }
+    }
 }
 
 pub struct ExecutionOutput {
@@ -49,7 +70,8 @@ pub async fn execute(state: &AppState, req: ExecutionRequest) -> AppResult<Execu
         &req.parameters,
         |b: &Vec<u8>| b.len() as i64,
         async {
-            let (def, sources, _) = prepare(state, report.id, &report.content).await?;
+            let (mut def, sources, _) = prepare(state, report.id, &report.content).await?;
+            req.page.apply(&mut def);
             state.executor.render(def, sources, params, req.format).await
         },
     )

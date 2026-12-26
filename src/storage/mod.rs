@@ -3,6 +3,7 @@
 //! Consultas SQLx verificadas em runtime (`query_as`), não por macros: o build não depende
 //! de banco disponível nem de cache `.sqlx`. A cobertura vem dos testes de integração.
 
+pub mod api_tokens;
 pub mod bindings;
 pub mod data_sources;
 pub mod executions;
@@ -17,6 +18,7 @@ use std::time::Duration;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
+pub use api_tokens::ApiTokenRepository;
 pub use bindings::BindingRepository;
 pub use data_sources::DataSourceRepository;
 pub use executions::ExecutionRepository;

@@ -40,3 +40,12 @@ describe("visualizador", () => {
     expect(isFilled(0)).toBe(true);
   });
 });
+
+describe("impressão", () => {
+  it("pede o tamanho real da página do relatório, sem margem", async () => {
+    const { printStyle } = await import("../lib/print");
+    expect(printStyle(210, 297)).toBe("@page { size: 210mm 297mm; margin: 0; }");
+    expect(printStyle(279.4, 215.9)).toBe("@page { size: 279.4mm 215.9mm; margin: 0; }");
+    expect(printStyle(100.123456, 50)).toBe("@page { size: 100.12mm 50mm; margin: 0; }");
+  });
+});

@@ -58,6 +58,20 @@ export interface ReportSummary {
 
 export type Report = ReportSummary;
 
+/** Token de API (o valor só vem em `created.token`, na criação). */
+export interface ApiToken {
+  id: string;
+  name: string;
+  user_id: string;
+  username: string;
+  prefix: string;
+  created_by: string | null;
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
 export interface Catalog {
   folder: string;
   folders: string[];

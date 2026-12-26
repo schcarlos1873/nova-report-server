@@ -12,7 +12,7 @@ use super::{normalize_folder, require_name};
 use crate::auth::{AuthUser, perm};
 use crate::engine::OutputFormat;
 use crate::error::{AppError, AppResult};
-use crate::execution::{ExecutionRequest, PreviewRequest, execute, parameter_values, preview};
+use crate::execution::{ExecutionRequest, PageOverride, PreviewRequest, execute, parameter_values, preview};
 use crate::state::AppState;
 use crate::storage::reports::ReportFilter;
 
@@ -270,6 +270,23 @@ pub struct RenderRequest {
     format: String,
     #[serde(default)]
     parameters: Value,
+    /// `{ "paperSize"?: "A3"|"A4"|"A5"|"Letter"|"Legal", "orientation"?: "portrait"|"landscape" }`.
+    #[serde(default)]
+    page: Option<Value>,
+}
+
+/// Valida `page` do render: campos desconhecidos, valores inválidos e `Custom` → 400.
+fn page_override(raw: Option<Value>) -> AppResult<PageOverride> {
+    let Some(v) = raw.filter(|v| !v.is_null()) else { return Ok(PageOverride::default()) };
+    let page: PageOverride = serde_json::from_value(v).map_err(|e| {
+        AppError::BadRequest(format!(
+            "page inválido ({e}); use paperSize A3, A4, A5, Letter ou Legal e orientation portrait ou landscape"
+        ))
+    })?;
+    if page.paper_size == Some(nova_domain::report::PaperSize::Custom) {
+        return Err(AppError::BadRequest("page.paperSize Custom não pode ser usado na execução".into()));
+    }
+    Ok(page)
 }
 
 fn default_format() -> String {
@@ -287,7 +304,14 @@ pub async fn render(
         .ok_or_else(|| AppError::BadRequest("format deve ser pdf, xlsx, csv ou typst".into()))?;
     let out = execute(
         &state,
-        ExecutionRequest { report_id: id, user_id: user.id, subscription_id: None, format, parameters: req.parameters },
+        ExecutionRequest {
+            report_id: id,
+            user_id: user.id,
+            subscription_id: None,
+            format,
+            parameters: req.parameters,
+            page: page_override(req.page)?,
+        },
     )
     .await?;
     let file = crate::scheduler::delivery::file_name(&out.report_name, format, chrono::Utc::now());
@@ -349,4 +373,23 @@ fn attachment(name: &str) -> String {
         })
         .collect();
     format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nova_domain::report::{Orientation, PaperSize};
+
+    #[test]
+    fn page_override_validation() {
+        assert_eq!(page_override(None).unwrap(), PageOverride::default());
+        assert_eq!(page_override(Some(Value::Null)).unwrap(), PageOverride::default());
+        let p = page_override(Some(json!({ "paperSize": "Letter", "orientation": "landscape" }))).unwrap();
+        assert_eq!((p.paper_size, p.orientation), (Some(PaperSize::Letter), Some(Orientation::Landscape)));
+        assert_eq!(page_override(Some(json!({ "orientation": "portrait" }))).unwrap().paper_size, None);
+        for bad in [json!({ "paperSize": "Tabloid" }), json!({ "orientation": "portait" }), json!({ "paperSize": "Custom" }),
+                    json!({ "margins": 1 }), json!("A4")] {
+            assert!(matches!(page_override(Some(bad.clone())), Err(AppError::BadRequest(_))), "{bad}");
+        }
+    }
 }
