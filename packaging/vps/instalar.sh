@@ -151,20 +151,25 @@ systemctl daemon-reload
 systemctl stop nova-report 2>/dev/null || true
 ativar "$DEST"
 systemctl enable -q nova-report nova-report-backup.timer
+# reset-failed: sem ele, as quedas de uma versão ruim esgotam o limite de reinícios e bloqueiam o start seguinte.
+iniciar() { systemctl reset-failed nova-report 2>/dev/null || true; systemctl start nova-report || true; }
 pronto() {
   for _ in $(seq 1 60); do
     curl -fs -o /dev/null "http://127.0.0.1:$PORTA/health/ready" && return 0
+    # Processo caindo em sequência: não adianta esperar o prazo inteiro.
+    (($(systemctl show -p NRestarts --value nova-report) < 3)) || return 1
     sleep 1
   done
   return 1
 }
-systemctl start nova-report || true
+iniciar
 if ! pronto; then
   journalctl -u nova-report -n 40 --no-pager >&2 || true
   if [[ -n $ANTERIOR ]]; then
     systemctl stop nova-report || true
     ativar "$ANTERIOR"
-    systemctl start nova-report || true
+    iniciar
+    rm -rf -- "${BASE:?}/$DEST"
     pronto && erro "a versão nova não subiu; a anterior foi reativada"
     erro "a versão nova não subiu e a anterior também não (provável migração de banco já aplicada). Veja 'Reverter' no INSTALACAO.md"
   fi
