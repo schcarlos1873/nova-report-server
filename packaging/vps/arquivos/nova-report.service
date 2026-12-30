@@ -1,0 +1,41 @@
+[Unit]
+Description=NovaReport Server
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=exec
+User=nova-report
+Group=nova-report
+EnvironmentFile=/etc/nova-report/nova-report.env
+ExecStart=/opt/nova-report/atual/nova-report-server
+WorkingDirectory=/var/lib/nova-report
+# O servidor só encerra de forma graciosa com SIGINT (SIGTERM interrompe execuções em andamento).
+KillSignal=SIGINT
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=5
+UMask=0027
+
+# Isolamento: o processo só grava em /var/lib/nova-report.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/nova-report
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+InaccessiblePaths=-/etc/nova-report -/var/backups/nova-report
+
+[Install]
+WantedBy=multi-user.target

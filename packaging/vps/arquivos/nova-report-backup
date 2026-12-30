@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Dump do banco em /var/backups/nova-report, com retenção em dias (RETENCAO_DIAS, padrão 14).
+# NÃO inclui a NOVA_MASTER_KEY: sem ela, as senhas das fontes de dados não podem ser recuperadas.
+set -euo pipefail
+umask 077
+DESTINO=/var/backups/nova-report
+mkdir -p "$DESTINO"
+arq="$DESTINO/nova_report-$(date +%Y%m%d-%H%M%S).dump"
+trap 'rm -f -- "$arq.parcial"' EXIT
+(cd / && runuser -u postgres -- pg_dump -Fc nova_report) > "$arq.parcial"
+mv -- "$arq.parcial" "$arq"
+# Só apaga antigos depois de um dump bem-sucedido.
+find "$DESTINO" -maxdepth 1 -name 'nova_report-*.dump' -mtime "+${RETENCAO_DIAS:-14}" -delete
+echo "$arq"

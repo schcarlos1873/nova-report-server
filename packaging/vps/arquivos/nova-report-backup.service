@@ -1,0 +1,7 @@
+[Unit]
+Description=Backup do banco do NovaReport Server
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nova-report-backup
